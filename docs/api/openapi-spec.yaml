@@ -1,0 +1,1167 @@
+openapi: 3.0.3
+info:
+  title: TradeMatch API
+  description: REST API for TradeMatch — Swipe-to-Connect Trading Platform
+  version: 1.0.0
+  contact:
+    name: TradeMatch Engineering Team
+
+servers:
+  - url: https://api.tradematch.io/api/v1
+    description: Production
+  - url: https://staging-api.tradematch.io/api/v1
+    description: Staging
+
+security:
+  - BearerAuth: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    UserRole:
+      type: string
+      enum: [expert, retail, admin]
+
+    KycStatus:
+      type: string
+      enum: [unverified, pending, verified]
+
+    Market:
+      type: string
+      enum: [forex, crypto, stocks, options, commodities, futures]
+
+    TradingStyle:
+      type: string
+      enum: [scalping, day_trading, swing_trading, position_trading]
+
+    RiskTolerance:
+      type: string
+      enum: [conservative, moderate, aggressive]
+
+    CapitalRange:
+      type: string
+      enum: [under_1k, 1k_5k, 5k_25k, 25k_100k, 100k_plus]
+
+    ExperienceLevel:
+      type: string
+      enum: [beginner, intermediate, experienced]
+
+    ExpertTier:
+      type: string
+      enum: [basic, pro, elite]
+
+    ServiceType:
+      type: string
+      enum: [copy_trading, coaching, referral]
+
+    SwipeDirection:
+      type: string
+      enum: [right, left, super]
+
+    ExpertProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        profilePhotoUrl: { type: string }
+        country: { type: string }
+        yearsExperience: { type: integer }
+        bio: { type: string, maxLength: 300 }
+        tradingStyle: { $ref: '#/components/schemas/TradingStyle' }
+        markets: { type: array, items: { $ref: '#/components/schemas/Market' } }
+        totalReturn: { type: number, description: "Percentage" }
+        maxDrawdown: { type: number, description: "Percentage" }
+        winRate: { type: number, description: "Percentage" }
+        tradeCount: { type: integer }
+        trackRecordStart: { type: string, format: date }
+        brokerName: { type: string }
+        performanceVerified: { type: boolean }
+        kycStatus: { $ref: '#/components/schemas/KycStatus' }
+        subscriptionTier: { $ref: '#/components/schemas/ExpertTier' }
+        services: { type: array, items: { $ref: '#/components/schemas/ExpertService' } }
+        averageRating: { type: number }
+        reviewCount: { type: integer }
+        isLive: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    RetailProfile:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        profilePhotoUrl: { type: string }
+        country: { type: string }
+        experienceLevel: { $ref: '#/components/schemas/ExperienceLevel' }
+        bio: { type: string, maxLength: 200 }
+        marketsInterest: { type: array, items: { $ref: '#/components/schemas/Market' } }
+        capitalRange: { $ref: '#/components/schemas/CapitalRange' }
+        riskTolerance: { $ref: '#/components/schemas/RiskTolerance' }
+        primaryGoal: { type: string }
+        timeAvailability: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ExpertService:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        serviceType: { $ref: '#/components/schemas/ServiceType' }
+        title: { type: string, maxLength: 100 }
+        description: { type: string, maxLength: 150 }
+        priceCents: { type: integer }
+        billingPeriod: { type: string, enum: [monthly, one_time] }
+        trialDays: { type: integer }
+        isActive: { type: boolean }
+
+    ExpertCard:
+      description: Lightweight card shown in the swipe queue
+      type: object
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        profilePhotoUrl: { type: string }
+        country: { type: string }
+        kycVerified: { type: boolean }
+        markets: { type: array, items: { $ref: '#/components/schemas/Market' } }
+        tradingStyle: { $ref: '#/components/schemas/TradingStyle' }
+        totalReturn: { type: number }
+        maxDrawdown: { type: number }
+        trackRecordYears: { type: number }
+        serviceTypes: { type: array, items: { $ref: '#/components/schemas/ServiceType' } }
+        startingPriceCents: { type: integer }
+        averageRating: { type: number }
+        subscriptionTier: { $ref: '#/components/schemas/ExpertTier' }
+
+    Match:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        expertId: { type: string, format: uuid }
+        retailId: { type: string, format: uuid }
+        expert: { $ref: '#/components/schemas/ExpertCard' }
+        status: { type: string, enum: [active, unmatched] }
+        matchedAt: { type: string, format: date-time }
+        lastMessageAt: { type: string, format: date-time }
+        unreadCount: { type: integer }
+
+    Message:
+      type: object
+      properties:
+        id: { type: string }
+        matchId: { type: string, format: uuid }
+        senderId: { type: string, format: uuid }
+        type: { type: string, enum: [text, image] }
+        content: { type: string }
+        readBy: { type: array, items: { type: string, format: uuid } }
+        createdAt: { type: string, format: date-time }
+
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        matchId: { type: string, format: uuid }
+        expertServiceId: { type: string, format: uuid }
+        service: { $ref: '#/components/schemas/ExpertService' }
+        stripeSubscriptionId: { type: string }
+        status: { type: string, enum: [trialing, active, past_due, cancelled, paused] }
+        currentPeriodEnd: { type: string, format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    Review:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reviewerId: { type: string, format: uuid }
+        reviewerName: { type: string }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        comment: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    Notification:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string }
+        title: { type: string }
+        body: { type: string }
+        deepLink: { type: string }
+        isRead: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    AffiliateLink:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        brokerId: { type: string, format: uuid }
+        brokerName: { type: string }
+        trackingCode: { type: string }
+        fullUrl: { type: string }
+        stats:
+          type: object
+          properties:
+            clicks: { type: integer }
+            registrations: { type: integer }
+            fundedAccounts: { type: integer }
+            pendingCommissionCents: { type: integer }
+            confirmedCommissionCents: { type: integer }
+
+paths:
+
+  # ─────────────────────────────────────────────
+  # AUTH
+  # ─────────────────────────────────────────────
+  /auth/register:
+    post:
+      summary: Register a new user
+      security: []
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firebaseIdToken, role]
+              properties:
+                firebaseIdToken:
+                  type: string
+                  description: ID token from Firebase Auth after email/social login
+                role:
+                  $ref: '#/components/schemas/UserRole'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: string, format: uuid }
+                  role: { $ref: '#/components/schemas/UserRole' }
+                  accessToken: { type: string }
+                  refreshToken: { type: string }
+        '400':
+          description: Invalid token or role
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: User already exists
+
+  /auth/refresh:
+    post:
+      summary: Refresh access token
+      security: []
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: New access token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken: { type: string }
+        '401':
+          description: Invalid or expired refresh token
+
+  /auth/logout:
+    post:
+      summary: Logout (revoke refresh token)
+      tags: [Auth]
+      responses:
+        '204':
+          description: Logged out
+
+  # ─────────────────────────────────────────────
+  # EXPERT PROFILES
+  # ─────────────────────────────────────────────
+  /experts/profile:
+    get:
+      summary: Get current expert's own profile
+      tags: [Expert Profile]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpertProfile' }
+          description: Expert profile
+    put:
+      summary: Update expert profile
+      tags: [Expert Profile]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                bio: { type: string, maxLength: 300 }
+                markets: { type: array, items: { $ref: '#/components/schemas/Market' } }
+                tradingStyle: { $ref: '#/components/schemas/TradingStyle' }
+                yearsExperience: { type: integer }
+                totalReturn: { type: number }
+                maxDrawdown: { type: number }
+                winRate: { type: number }
+                tradeCount: { type: integer }
+                trackRecordStart: { type: string, format: date }
+                brokerName: { type: string }
+                socialTwitter: { type: string }
+                socialTvUrl: { type: string }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpertProfile' }
+
+  /experts/profile/go-live:
+    post:
+      summary: Activate expert profile in discovery queue
+      tags: [Expert Profile]
+      description: Requires KYC verified, active expert subscription, and at least one service configured.
+      responses:
+        '200':
+          description: Expert is now live in discovery
+        '422':
+          description: Prerequisites not met (KYC, subscription, or services)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /experts/profile/photo:
+    put:
+      summary: Upload profile photo
+      tags: [Expert Profile]
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                photo:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Photo uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profilePhotoUrl: { type: string }
+
+  /experts/{expertId}/profile:
+    get:
+      summary: Get public expert profile (for retail traders)
+      tags: [Expert Profile]
+      parameters:
+        - in: path
+          name: expertId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpertProfile' }
+          description: Expert public profile
+
+  /experts/services:
+    get:
+      summary: Get current expert's services
+      tags: [Expert Services]
+      responses:
+        '200':
+          description: List of services
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ExpertService' }
+    post:
+      summary: Create a new service listing
+      tags: [Expert Services]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [serviceType, title, priceCents, billingPeriod]
+              properties:
+                serviceType: { $ref: '#/components/schemas/ServiceType' }
+                title: { type: string, maxLength: 100 }
+                description: { type: string, maxLength: 150 }
+                priceCents: { type: integer, minimum: 100 }
+                billingPeriod: { type: string, enum: [monthly, one_time] }
+                trialDays: { type: integer, default: 0 }
+      responses:
+        '201':
+          description: Service created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpertService' }
+
+  /experts/services/{serviceId}:
+    put:
+      summary: Update a service listing
+      tags: [Expert Services]
+      parameters:
+        - in: path
+          name: serviceId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                priceCents: { type: integer }
+                isActive: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+    delete:
+      summary: Delete a service listing
+      tags: [Expert Services]
+      parameters:
+        - in: path
+          name: serviceId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Deleted
+
+  # ─────────────────────────────────────────────
+  # RETAIL PROFILES
+  # ─────────────────────────────────────────────
+  /retail/profile:
+    get:
+      summary: Get current retail trader's profile
+      tags: [Retail Profile]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RetailProfile' }
+          description: Retail profile
+    put:
+      summary: Update retail trader profile and preferences
+      tags: [Retail Profile]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: { type: string }
+                bio: { type: string, maxLength: 200 }
+                experienceLevel: { $ref: '#/components/schemas/ExperienceLevel' }
+                marketsInterest: { type: array, items: { $ref: '#/components/schemas/Market' } }
+                capitalRange: { $ref: '#/components/schemas/CapitalRange' }
+                riskTolerance: { $ref: '#/components/schemas/RiskTolerance' }
+                primaryGoal: { type: string }
+                timeAvailability: { type: string }
+      responses:
+        '200':
+          description: Updated
+
+  # ─────────────────────────────────────────────
+  # DISCOVERY / SWIPE
+  # ─────────────────────────────────────────────
+  /discovery/queue:
+    get:
+      summary: Get swipe card queue for retail trader
+      tags: [Discovery]
+      responses:
+        '200':
+          description: Array of expert cards
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cards:
+                    type: array
+                    items: { $ref: '#/components/schemas/ExpertCard' }
+                  remaining:
+                    type: integer
+                    description: Cards remaining in today's queue
+
+  /discovery/swipe:
+    post:
+      summary: Record a swipe event
+      tags: [Discovery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expertId, direction]
+              properties:
+                expertId: { type: string, format: uuid }
+                direction: { $ref: '#/components/schemas/SwipeDirection' }
+      responses:
+        '200':
+          description: Swipe recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched:
+                    type: boolean
+                    description: True if this swipe triggered a mutual match
+                  matchId:
+                    type: string
+                    format: uuid
+                    nullable: true
+        '429':
+          description: Daily swipe limit reached
+
+  /discovery/interested:
+    get:
+      summary: Get retail traders who swiped right on this expert (expert only)
+      tags: [Discovery]
+      parameters:
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: Queue of interested retail traders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/RetailProfile' }
+                  nextCursor: { type: string, nullable: true }
+
+  /discovery/respond:
+    post:
+      summary: Expert accepts or declines an interested retail trader
+      tags: [Discovery]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [retailUserId, accept]
+              properties:
+                retailUserId: { type: string, format: uuid }
+                accept: { type: boolean }
+      responses:
+        '200':
+          description: Response recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched: { type: boolean }
+                  matchId: { type: string, format: uuid, nullable: true }
+
+  # ─────────────────────────────────────────────
+  # MATCHES
+  # ─────────────────────────────────────────────
+  /matches:
+    get:
+      summary: Get all matches for current user
+      tags: [Matches]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [active, unmatched] }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+      responses:
+        '200':
+          description: List of matches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Match' }
+                  nextCursor: { type: string, nullable: true }
+
+  /matches/{matchId}/unmatch:
+    post:
+      summary: Unmatch from a connection
+      tags: [Matches]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Unmatched
+
+  /matches/{matchId}/report:
+    post:
+      summary: Report a match/user
+      tags: [Matches]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+                additionalDetails: { type: string }
+      responses:
+        '204':
+          description: Report submitted
+
+  # ─────────────────────────────────────────────
+  # CHAT
+  # ─────────────────────────────────────────────
+  /matches/{matchId}/messages:
+    get:
+      summary: Get chat message history for a match
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: cursor
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 50 }
+      responses:
+        '200':
+          description: Messages (newest first)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Message' }
+                  nextCursor: { type: string, nullable: true }
+    post:
+      summary: Send a text message
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string }
+      responses:
+        '201':
+          description: Message sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+
+  /matches/{matchId}/messages/media-upload-url:
+    post:
+      summary: Get pre-signed S3 URL for image upload
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [filename, contentType]
+              properties:
+                filename: { type: string }
+                contentType: { type: string, enum: [image/jpeg, image/png, image/gif, image/webp] }
+      responses:
+        '200':
+          description: Pre-signed upload URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uploadUrl: { type: string }
+                  mediaUrl: { type: string, description: "URL to use in message content after upload" }
+
+  /matches/{matchId}/messages/read:
+    post:
+      summary: Mark messages as read
+      tags: [Chat]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Marked as read
+
+  # ─────────────────────────────────────────────
+  # SUBSCRIPTIONS
+  # ─────────────────────────────────────────────
+  /subscriptions:
+    get:
+      summary: Get current user's active subscriptions
+      tags: [Subscriptions]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Subscription' }
+          description: Active subscriptions
+    post:
+      summary: Subscribe to an expert's service
+      tags: [Subscriptions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [matchId, serviceId, paymentMethodId]
+              properties:
+                matchId: { type: string, format: uuid }
+                serviceId: { type: string, format: uuid }
+                paymentMethodId: { type: string, description: "Stripe payment method ID" }
+      responses:
+        '201':
+          description: Subscription created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Subscription' }
+
+  /subscriptions/{subscriptionId}/cancel:
+    post:
+      summary: Cancel a subscription at period end
+      tags: [Subscriptions]
+      parameters:
+        - in: path
+          name: subscriptionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Cancellation scheduled
+
+  # ─────────────────────────────────────────────
+  # KYC
+  # ─────────────────────────────────────────────
+  /kyc/initiate:
+    post:
+      summary: Initiate KYC verification (returns Jumio SDK token)
+      tags: [KYC]
+      responses:
+        '200':
+          description: KYC session token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sdkToken: { type: string }
+                  transactionReference: { type: string }
+
+  /kyc/status:
+    get:
+      summary: Get current KYC status
+      tags: [KYC]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { $ref: '#/components/schemas/KycStatus' }
+                  updatedAt: { type: string, format: date-time }
+          description: KYC status
+
+  # ─────────────────────────────────────────────
+  # EXPERT PLATFORM SUBSCRIPTIONS
+  # ─────────────────────────────────────────────
+  /expert-billing/subscription:
+    get:
+      summary: Get expert's current platform subscription
+      tags: [Expert Billing]
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tier: { $ref: '#/components/schemas/ExpertTier' }
+                  status: { type: string }
+                  currentPeriodEnd: { type: string, format: date-time }
+                  stripeCustomerPortalUrl: { type: string }
+          description: Current billing status
+
+  /expert-billing/checkout:
+    post:
+      summary: Create Stripe checkout session for expert platform subscription
+      tags: [Expert Billing]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tier, billingPeriod]
+              properties:
+                tier: { $ref: '#/components/schemas/ExpertTier' }
+                billingPeriod: { type: string, enum: [monthly, annual] }
+                successUrl: { type: string }
+                cancelUrl: { type: string }
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  checkoutUrl: { type: string }
+          description: Stripe checkout URL
+
+  /expert-billing/dashboard:
+    get:
+      summary: Get expert revenue dashboard data
+      tags: [Expert Billing]
+      responses:
+        '200':
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscriberCount: { type: integer }
+                  mrrCents: { type: integer }
+                  nextPayoutCents: { type: integer }
+                  nextPayoutDate: { type: string, format: date }
+
+  # ─────────────────────────────────────────────
+  # AFFILIATE
+  # ─────────────────────────────────────────────
+  /affiliates/links:
+    get:
+      summary: Get expert's affiliate tracking links
+      tags: [Affiliate]
+      responses:
+        '200':
+          description: Affiliate links with stats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AffiliateLink' }
+    post:
+      summary: Create affiliate tracking link for a broker
+      tags: [Affiliate]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [brokerId]
+              properties:
+                brokerId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Link created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AffiliateLink' }
+
+  /affiliates/brokers:
+    get:
+      summary: Get list of available broker partners
+      tags: [Affiliate]
+      responses:
+        '200':
+          description: Broker partners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    logoUrl: { type: string }
+                    commissionModel: { type: string }
+                    cpaTriggerDescription: { type: string }
+
+  /affiliates/commissions:
+    get:
+      summary: Get expert's commission ledger
+      tags: [Affiliate]
+      parameters:
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, confirmed, paid] }
+      responses:
+        '200':
+          description: Commission records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        brokerName: { type: string }
+                        grossCents: { type: integer }
+                        expertCents: { type: integer }
+                        status: { type: string }
+                        periodStart: { type: string, format: date }
+                        periodEnd: { type: string, format: date }
+                        payoutDate: { type: string, format: date, nullable: true }
+
+  # ─────────────────────────────────────────────
+  # REVIEWS
+  # ─────────────────────────────────────────────
+  /matches/{matchId}/review:
+    post:
+      summary: Submit a review for an expert (retail trader only)
+      tags: [Reviews]
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string, maxLength: 500 }
+      responses:
+        '201':
+          description: Review submitted
+        '403':
+          description: Review not yet eligible (< 72 hours since match) or already submitted
+
+  /experts/{expertId}/reviews:
+    get:
+      summary: Get reviews for an expert
+      tags: [Reviews]
+      parameters:
+        - in: path
+          name: expertId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200':
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Review' }
+                  averageRating: { type: number }
+                  totalCount: { type: integer }
+                  nextCursor: { type: string, nullable: true }
+
+  # ─────────────────────────────────────────────
+  # NOTIFICATIONS
+  # ─────────────────────────────────────────────
+  /notifications:
+    get:
+      summary: Get in-app notifications
+      tags: [Notifications]
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, default: 20 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200':
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Notification' }
+                  unreadCount: { type: integer }
+                  nextCursor: { type: string, nullable: true }
+
+  /notifications/read-all:
+    post:
+      summary: Mark all notifications as read
+      tags: [Notifications]
+      responses:
+        '204':
+          description: All marked as read
+
+  /notifications/preferences:
+    get:
+      summary: Get notification preferences
+      tags: [Notifications]
+      responses:
+        '200':
+          description: Preferences
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  newMatch: { type: boolean }
+                  newMessage: { type: boolean }
+                  subscriptionConfirmed: { type: boolean }
+                  subscriptionFailed: { type: boolean }
+                  kycUpdate: { type: boolean }
+    put:
+      summary: Update notification preferences
+      tags: [Notifications]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                newMatch: { type: boolean }
+                newMessage: { type: boolean }
+                subscriptionConfirmed: { type: boolean }
+                subscriptionFailed: { type: boolean }
+                kycUpdate: { type: boolean }
+      responses:
+        '200':
+          description: Updated
+
+  # ─────────────────────────────────────────────
+  # WEBHOOKS (inbound from third parties)
+  # ─────────────────────────────────────────────
+  /webhooks/stripe:
+    post:
+      summary: Stripe webhook receiver
+      security: []
+      tags: [Webhooks]
+      description: |
+        Handles: customer.subscription.created, customer.subscription.deleted,
+        invoice.payment_succeeded, invoice.payment_failed, account.updated
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: Webhook processed
+
+  /webhooks/broker/{brokerId}:
+    post:
+      summary: Broker affiliate webhook receiver
+      security: []
+      tags: [Webhooks]
+      description: |
+        Receives affiliate events from broker partners:
+        account_created, account_kyc_complete, account_funded, first_trade_executed.
+        Verified via HMAC signature using per-broker webhook_secret.
+      parameters:
+        - in: path
+          name: brokerId
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event: { type: string }
+                trackingCode: { type: string }
+                brokerAccountId: { type: string }
+                depositAmountCents: { type: integer }
+                timestamp: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Event processed
+        '401':
+          description: Invalid webhook signature

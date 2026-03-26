@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Docker (databases)",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "-f", "../docker-compose.yml", "up", "-d"],
+      "port": 5432
+    },
+    {
+      "name": "backend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "mobile (Expo)",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["expo", "start"],
+      "port": 8081
+    }
+  ]
+}

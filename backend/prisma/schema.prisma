@@ -1,0 +1,408 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  expert
+  retail
+  admin
+}
+
+enum KycStatus {
+  unverified
+  pending
+  verified
+}
+
+enum TradingStyle {
+  scalping
+  day_trading
+  swing_trading
+  position_trading
+  algorithmic
+}
+
+enum SubscriptionTier {
+  basic
+  pro
+  elite
+}
+
+enum ServiceType {
+  copy_trading
+  coaching
+  referral
+}
+
+enum BillingPeriod {
+  monthly
+  one_time
+}
+
+enum SwipeDirection {
+  right
+  left
+  super
+}
+
+enum MatchStatus {
+  active
+  unmatched
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  cancelled
+  paused
+}
+
+enum ExperienceLevel {
+  beginner
+  intermediate
+  advanced
+  professional
+}
+
+enum CapitalRange {
+  under_10k
+  k10_50k
+  k50_100k
+  k100_500k
+  over_500k
+}
+
+enum RiskTolerance {
+  conservative
+  moderate
+  aggressive
+}
+
+enum CommissionModel {
+  cpa
+  rev_share
+  hybrid
+}
+
+enum AffiliateEventType {
+  click
+  registered
+  kyc_complete
+  funded
+  first_trade
+}
+
+enum CommissionStatus {
+  pending
+  confirmed
+  paid
+}
+
+enum ExpertBillingTier {
+  basic
+  pro
+  elite
+}
+
+enum ExpertBillingStatus {
+  active
+  past_due
+  cancelled
+}
+
+enum ExpertBillingPeriod {
+  monthly
+  annual
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String
+  role            UserRole
+  displayName     String?
+  profilePhotoUrl String?
+  country         String?
+  kycStatus       KycStatus @default(unverified)
+  isActive        Boolean   @default(true)
+  isSuspended     Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  expertProfile   ExpertProfile?
+  retailProfile   RetailProfile?
+
+  // Swipes as swiper
+  swipesGiven     SwipeEvent[] @relation("SwipesGiven")
+  // Swipes received
+  swipesReceived  SwipeEvent[] @relation("SwipesReceived")
+
+  // Matches as expert
+  expertMatches   Match[]   @relation("ExpertMatches")
+  // Matches as retail
+  retailMatches   Match[]   @relation("RetailMatches")
+  // Matches unmatched by this user
+  unmatchedByMe   Match[]   @relation("UnmatchedBy")
+
+  // Subscriptions as retail buyer
+  subscriptions   Subscription[]
+
+  // Reviews written by this user
+  reviewsWritten  Review[]  @relation("ReviewsWritten")
+  // Reviews about this expert
+  expertReviews   Review[]  @relation("ExpertReviews")
+
+  // Affiliate tracking links (expert)
+  affiliateLinks  AffiliateTrackingLink[]
+
+  // Affiliate events (retail user who followed link)
+  affiliateEvents AffiliateEvent[]
+
+  // Affiliate commissions (expert)
+  affiliateCommissions AffiliateCommission[] @relation("ExpertCommissions")
+
+  expertBilling   ExpertBilling?
+
+  notifications   Notification[]
+
+  expertServices  ExpertService[] @relation("ExpertServices")
+
+  @@map("users")
+}
+
+model ExpertProfile {
+  id                  String           @id @default(uuid())
+  userId              String           @unique
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  yearsExp            Int?
+  bio                 String?
+  tradingStyle        TradingStyle?
+  markets             String[]
+  totalReturn         Float?
+  maxDrawdown         Float?
+  winRate             Float?
+  tradeCount          Int?
+  trackRecordStart    DateTime?
+  brokerName          String?
+  performanceVerified Boolean          @default(false)
+  socialTwitter       String?
+  socialTvUrl         String?
+  subscriptionTier    SubscriptionTier @default(basic)
+  stripeAccountId     String?
+  isLive              Boolean          @default(false)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@map("expert_profiles")
+}
+
+model RetailProfile {
+  id               String          @id @default(uuid())
+  userId           String          @unique
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  experienceLevel  ExperienceLevel?
+  bio              String?
+  marketsInterest  String[]
+  capitalRange     CapitalRange?
+  riskTolerance    RiskTolerance?
+  primaryGoal      String?
+  timeAvailability String?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@map("retail_profiles")
+}
+
+model ExpertService {
+  id            String        @id @default(uuid())
+  expertId      String
+  expert        User          @relation("ExpertServices", fields: [expertId], references: [id], onDelete: Cascade)
+  serviceType   ServiceType
+  title         String
+  description   String?
+  priceCents    Int
+  billingPeriod BillingPeriod
+  trialDays     Int?
+  isActive      Boolean       @default(true)
+  stripePriceId String?
+  createdAt     DateTime      @default(now())
+
+  subscriptions Subscription[]
+
+  @@map("expert_services")
+}
+
+model SwipeEvent {
+  id        String         @id @default(uuid())
+  swiperId  String
+  swiper    User           @relation("SwipesGiven", fields: [swiperId], references: [id], onDelete: Cascade)
+  swipedId  String
+  swiped    User           @relation("SwipesReceived", fields: [swipedId], references: [id], onDelete: Cascade)
+  direction SwipeDirection
+  swipedAt  DateTime       @default(now())
+
+  @@unique([swiperId, swipedId])
+  @@map("swipe_events")
+}
+
+model Match {
+  id            String      @id @default(uuid())
+  expertId      String
+  expert        User        @relation("ExpertMatches", fields: [expertId], references: [id], onDelete: Cascade)
+  retailId      String
+  retail        User        @relation("RetailMatches", fields: [retailId], references: [id], onDelete: Cascade)
+  status        MatchStatus @default(active)
+  matchedAt     DateTime    @default(now())
+  unmatchedAt   DateTime?
+  unmatchedBy   String?
+  unmatchedUser User?       @relation("UnmatchedBy", fields: [unmatchedBy], references: [id])
+
+  subscriptions Subscription[]
+  review        Review?
+
+  @@unique([expertId, retailId])
+  @@map("matches")
+}
+
+model Subscription {
+  id                   String             @id @default(uuid())
+  matchId              String
+  match                Match              @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  retailUserId         String
+  retailUser           User               @relation(fields: [retailUserId], references: [id], onDelete: Cascade)
+  expertServiceId      String
+  expertService        ExpertService      @relation(fields: [expertServiceId], references: [id], onDelete: Cascade)
+  stripeSubscriptionId String?
+  stripeCustomerId     String?
+  status               SubscriptionStatus @default(trialing)
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@map("subscriptions")
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  matchId    String   @unique
+  match      Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  reviewerId String
+  reviewer   User     @relation("ReviewsWritten", fields: [reviewerId], references: [id], onDelete: Cascade)
+  expertId   String
+  expert     User     @relation("ExpertReviews", fields: [expertId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String?
+  isVisible  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model BrokerPartner {
+  id                String          @id @default(uuid())
+  name              String
+  logoUrl           String?
+  commissionModel   CommissionModel
+  cpaAmountCents    Int?
+  revSharePct       Float?
+  cpaTriggerEvent   String?
+  minDepositCents   Int?
+  isActive          Boolean         @default(true)
+  createdAt         DateTime        @default(now())
+
+  affiliateLinks    AffiliateTrackingLink[]
+  affiliateCommissions AffiliateCommission[]
+
+  @@map("broker_partners")
+}
+
+model AffiliateTrackingLink {
+  id            String        @id @default(uuid())
+  expertId      String
+  expert        User          @relation(fields: [expertId], references: [id], onDelete: Cascade)
+  brokerId      String
+  broker        BrokerPartner @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  trackingCode  String        @unique
+  fullUrl       String
+  isActive      Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+
+  events        AffiliateEvent[]
+
+  @@unique([expertId, brokerId])
+  @@map("affiliate_tracking_links")
+}
+
+model AffiliateEvent {
+  id              String             @id @default(uuid())
+  linkId          String
+  link            AffiliateTrackingLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  retailUserId    String?
+  retailUser      User?              @relation(fields: [retailUserId], references: [id])
+  eventType       AffiliateEventType
+  brokerAccountId String?
+  depositCents    Int?
+  occurredAt      DateTime           @default(now())
+
+  commissions     AffiliateCommission[]
+
+  @@map("affiliate_events")
+}
+
+model AffiliateCommission {
+  id               String           @id @default(uuid())
+  expertId         String
+  expert           User             @relation("ExpertCommissions", fields: [expertId], references: [id], onDelete: Cascade)
+  brokerId         String
+  broker           BrokerPartner    @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  triggerEventId   String
+  triggerEvent     AffiliateEvent   @relation(fields: [triggerEventId], references: [id])
+  grossCents       Int
+  expertPct        Float
+  expertCents      Int
+  platformCents    Int
+  status           CommissionStatus @default(pending)
+  periodStart      DateTime
+  periodEnd        DateTime
+  payoutDate       DateTime?
+  stripeTransferId String?
+  createdAt        DateTime         @default(now())
+
+  @@map("affiliate_commissions")
+}
+
+model ExpertBilling {
+  id                   String              @id @default(uuid())
+  expertId             String              @unique
+  expert               User                @relation(fields: [expertId], references: [id], onDelete: Cascade)
+  tier                 ExpertBillingTier   @default(basic)
+  stripeSubscriptionId String?
+  status               ExpertBillingStatus @default(active)
+  billingPeriod        ExpertBillingPeriod @default(monthly)
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime            @default(now())
+
+  @@map("expert_billing")
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String
+  deepLink  String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
